@@ -53,6 +53,30 @@ describe("enrichment pipeline contract", () => {
     expect(result1[0].id.length).toBeGreaterThan(0);
   });
 
+  it("gives repeated elements their own IDs so changes are attributed correctly", async () => {
+    const mod = await loadEnrichmentModule();
+    const enrich = mod.enrichAccessibilityTree as Function;
+    const diff = mod.diffMutations as Function;
+
+    const rows = (firstEnabled: boolean) => [
+      { role: "row", name: "Ada", children: [{ role: "button", name: "Edit", enabled: firstEnabled }] },
+      { role: "row", name: "Bob", children: [{ role: "button", name: "Edit", enabled: true }] },
+    ];
+    const before = enrich(rows(true), "/users", "main-frame");
+    const after = enrich(rows(false), "/users", "main-frame");
+
+    expect(new Set(before.map((element: { id: string }) => element.id)).size).toBe(4);
+    expect(after.map((element: { id: string }) => element.id)).toEqual(
+      before.map((element: { id: string }) => element.id)
+    );
+    expect(diff(before, before)).toEqual([]);
+
+    const changed = diff(before, after);
+    expect(new Set(changed.map((mutation: { targetId: string }) => mutation.targetId))).toEqual(
+      new Set([before[1].id])
+    );
+  });
+
   it("scores actionability: visible+enabled=1.0, visible-only=0.5, neither=0", async () => {
     const mod = await loadEnrichmentModule();
     const enrich = mod.enrichAccessibilityTree as Function;

@@ -22,7 +22,8 @@ function walkAccessibilityNodes(
   nodes: readonly RawAccessibilityNode[],
   route: string,
   frameId: string,
-  elements: SemanticInteractiveElement[]
+  elements: SemanticInteractiveElement[],
+  occurrences: Map<string, number>
 ): void {
   for (const node of nodes) {
     const label = node.name ?? "";
@@ -37,8 +38,13 @@ function walkAccessibilityNodes(
       enabled,
     });
 
+    // Elements that share a role and label (such as one "Edit" button per row)
+    // get the same base ID, so later ones are numbered in document order.
+    const occurrence = (occurrences.get(descriptor.id) ?? 0) + 1;
+    occurrences.set(descriptor.id, occurrence);
+
     elements.push({
-      id: descriptor.id,
+      id: occurrence === 1 ? descriptor.id : `${descriptor.id}_${occurrence}`,
       role: node.role,
       label,
       value: node.value ?? null,
@@ -52,7 +58,7 @@ function walkAccessibilityNodes(
     });
 
     if (node.children?.length) {
-      walkAccessibilityNodes(node.children, route, frameId, elements);
+      walkAccessibilityNodes(node.children, route, frameId, elements, occurrences);
     }
   }
 }
@@ -63,7 +69,7 @@ export function enrichAccessibilityTree(
   frameId: string
 ): SemanticInteractiveElement[] {
   const elements: SemanticInteractiveElement[] = [];
-  walkAccessibilityNodes(rawSnapshot, route, frameId, elements);
+  walkAccessibilityNodes(rawSnapshot, route, frameId, elements, new Map());
   return elements;
 }
 
